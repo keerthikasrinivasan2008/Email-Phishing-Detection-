@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Email Scanner{% endblock %}
+
+{% block content %}
+<style>
+    .heatmap-box {
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px;
+        line-height: 2.1;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    .heatmap-legend {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        font-size: 0.85rem;
+        color: var(--muted);
+        margin-bottom: 10px;
+    }
+    .legend-swatch {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        vertical-align: middle;
+        margin-right: 6px;
+    }
+</style>
+
+<h2 class="page-title">Email Scanner</h2>
+<p class="page-subtitle">Paste the full text of an email below, including the subject and body if you have them.</p>
+
+<div class="card">
+    <div id="message" class="message"></div>
+
+    <div class="form-group">
+        <label for="email-text">Email content</label>
+        <textarea id="email-text" placeholder="Paste the email text here..."></textarea>
+    </div>
+
+    <button id="scan-button" class="btn btn-primary">Scan Email</button>
+
+    <div id="result" class="result-box">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+            <span id="badge" class="badge">...</span>
+            <strong id="risk-level"></strong>
+        </div>
+
+        <p style="margin-top: 18px;">Phishing risk score: <strong id="score-text">0%</strong></p>
+        <div class="progress-track">
+            <div id="score-bar" class="progress-fill"></div>
+        </div>
+
+        <div style="margin-top: 26px;">
+            <h4 style="margin-bottom: 8px;">Word heatmap</h4>
+            <div class="heatmap-legend">
+                <span><span class="legend-swatch" style="background: rgba(239, 68, 68, 0.7);"></span>Pushes toward phishing</span>
+                <span><span class="legend-swatch" style="background: rgba(34, 197, 94, 0.7);"></span>Pushes toward safe</span>
+            </div>
+            <div id="heatmap" class="heatmap-box"></div>
+            <p style="color: var(--muted); font-size: 0.85rem; margin-top: 8px;">
+                Stronger color means a bigger effect on the score. Hover over a word to see its value.
+            </p>
+        </div>
+
+        <div style="margin-top: 22px;">
+            <h4>Words that raised the risk score</h4>
+            <p id="explanation" style="color: var(--muted);"></p>
+        </div>
+
+        <p class="disclaimer">
+            This result is an estimate from a machine learning model, not guaranteed proof of phishing.
+            Do not click links or open attachments from this email.
+        </p>
+    </div>
+</div>
+<script src="{{ url_for('static', filename='js/scanner.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Scan History{% endblock %}
+
+{% block content %}
+<h2 class="page-title">Scan History</h2>
+<p class="page-subtitle">Your past scans, newest first. Only you can see these results.</p>
+
+<div class="card">
+    <div id="message" class="message"></div>
+
+    <p id="empty-note" style="display: none; color: var(--muted);">
+        You have not scanned any emails yet.
+        <a href="{{ url_for('scanner') }}">Scan your first email</a>.
+    </p>
+
+    <div style="overflow-x: auto;">
+        <table id="history-table" style="display: none;">
+            <thead>
+                <tr>
+                    <th>Date and time</th>
+                    <th>Result</th>
+                    <th>Risk score</th>
+                    <th>Email preview</th>
+                    <th>Report</th>
+                </tr>
+            </thead>
+            <tbody id="history-body"></tbody>
+        </table>
+    </div>
+</div>
+<script src="{{ url_for('static', filename='js/history.js') }}"></script>
+{% endblock %}

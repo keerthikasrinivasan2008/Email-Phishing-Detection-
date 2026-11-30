@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+
+{% block title %}Beat the AI{% endblock %}
+
+{% block content %}
+<style>
+    .game-label {
+        color: var(--muted);
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        margin-bottom: 10px;
+    }
+    .game-mail {
+        background: #f8fafc;
+        color: #1e293b;
+        border-radius: 14px;
+        padding: 20px;
+        line-height: 1.7;
+        font-family: "Segoe UI", Arial, sans-serif;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    .guess-row {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 16px;
+    }
+    .guess-btn {
+        flex: 1;
+        min-width: 140px;
+        padding: 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-soft);
+        color: var(--text);
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.15s, border-color 0.2s, background 0.2s;
+    }
+    .guess-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+    }
+    .guess-btn:disabled {
+        cursor: default;
+        opacity: 0.8;
+    }
+    .guess-btn.picked-phishing {
+        border-color: var(--danger);
+        background: rgba(239, 68, 68, 0.18);
+    }
+    .guess-btn.picked-safe {
+        border-color: var(--success);
+        background: rgba(34, 197, 94, 0.18);
+    }
+    .reveal {
+        margin-top: 16px;
+        padding: 14px 16px;
+        border-radius: 10px;
+        font-size: 0.95rem;
+        line-height: 1.6;
+        animation: fadeIn 0.5s ease;
+    }
+    .reveal-right {
+        background: rgba(34, 197, 94, 0.12);
+        border: 1px solid var(--success);
+    }
+    .reveal-wrong {
+        background: rgba(239, 68, 68, 0.12);
+        border: 1px solid var(--danger);
+    }
+    .score-row {
+        display: flex;
+        justify-content: center;
+        gap: 48px;
+        flex-wrap: wrap;
+        margin: 22px 0;
+    }
+    .score-label {
+        color: var(--muted);
+        font-size: 0.9rem;
+    }
+    .score-value {
+        font-size: 2.6rem;
+        font-weight: 800;
+    }
+    .you .score-value { color: #60a5fa; }
+    .ai .score-value { color: #c4b5fd; }
+    .center { text-align: center; }
+</style>
+
+<h2 class="page-title">Beat the AI</h2>
+<p class="page-subtitle">Read each email and decide whether it is phishing or safe. When you finish, the trained model's answers are revealed.</p>
+
+<div id="message" class="message"></div>
+<div id="game"></div>
+
+<div class="center" style="margin: 10px 0 30px;">
+    <button id="check-btn" class="btn btn-primary btn-large" disabled>Loading...</button>
+</div>
+
+<div id="score-card" class="card center" style="display: none;">
+    <h3 id="verdict"></h3>
+    <div class="score-row">
+        <div class="you">
+            <div class="score-label">You</div>
+            <div class="score-value" id="you-score">0</div>
+        </div>
+        <div class="ai">
+            <div class="score-label">The AI</div>
+            <div class="score-value" id="ai-score">0</div>
+        </div>
+    </div>
+    <p id="verdict-text" style="color: var(--muted); margin-bottom: 20px;"></p>
+    <button id="again-btn" class="btn btn-outline">Play again with a new order</button>
+</div>
+
+<script>
+const gameBox = document.getElementById("game");
+const messageBox = document.getElementById("message");
+const checkButton = document.getElementById("check-btn");
+const scoreCard = document.getElementById("score-card");
+const againButton = document.getElementById("again-btn");
+
+let emails = [];
+let guesses = {};
+let revealed = false;
+
+function showError(text) {
+    messageBox.textContent = text;
+    messageBox.className = "message error";
+}
+
+function clearError() {
+    messageBox.textContent = "";
+    messageBox.className = "message";
+}
+
+function updateCheckButton() {
+    const answered = Object.keys(guesses).length;
+    if (revealed) {
+        checkButton.style.display = "none";
+        return;
+    }
+    checkButton.style.display = "inline-block";
+    checkButton.disabled = answered < emails.length;
+    checkButton.textContent = answered < emails.length
+        ? "Answer all " + emails.length + " emails first (" + answered + " done)"
+        : "Reveal the AI's answers";
+}
+
+function setGuess(id, choice, card) {
+    if (revealed) return;
+    guesses[String(id)] = choice;
+    card.querySelectorAll(".guess-btn").forEach((button) => {
+        button.classList.remove("picked-phishing", "picked-safe");
+        if (button.dataset.choice === choice) {
+            button.classList.add(choice === "Phishing" ? "picked-phishing" : "picked-safe");
+        }
+    });
+    updateCheckButton();
+}
+
+function buildCard(email, number) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.marginBottom = "22px";
+    card.dataset.id = email.id;
+
+    const label = document.createElement("div");
+    label.className = "game-label";
+    label.textContent = "EMAIL " + number + " OF " + emails.length;
+    card.appendChild(label);
+
+    const mail = document.createElement("div");
+    mail.className = "game-mail";
+    mail.textContent = email.text;
+    card.appendChild(mail);
+
+    const row = document.createElement("div");
+    row.className = "guess-row";
+    ["Phishing", "Safe"].forEach((choice) => {
+        const button = document.createElement("button");
+        button.className = "guess-btn";
+        button.dataset.choice = choice;
+        button.textContent = choice === "Phishing" ? "It's phishing" : "It's safe";
+        button.addEventListener("click", () => setGuess(email.id, choice, card));
+        row.appendChild(button);
+    });
+    card.appendChild(row);
+    return card;
+}
+
+function showReveal(card, result) {
+    const box = document.createElement("div");
+    box.className = "reveal " + (result.your_right ? "reveal-right" : "reveal-wrong");
+
+    const lines = [
+        "Actual answer: " + result.truth,
+        "You said: " + result.your_guess + (result.your_right ? " (correct)" : " (wrong)"),
+        "The AI said: " + result.ai_prediction + " (phishing risk " + result.ai_percent + "%)"
+            + (result.ai_right ? " (correct)" : " (wrong)"),
+    ];
+    lines.forEach((text) => {
+        const line = document.createElement("div");
+        line.textContent = text;
+        box.appendChild(line);
+    });
+    card.appendChild(box);
+}
+
+function verdictTitle(data) {
+    if (data.player_score > data.ai_score) return "You beat the AI this round";
+    if (data.player_score === data.ai_score) return "A tie";
+    return "The AI got more right this time";
+}
+
+function verdictText(data) {
+    if (data.player_score > data.ai_score) {
+        return "Trust your instincts, but keep checking the sender and the links.";
+    }
+    if (data.player_score === data.ai_score) {
+        return "Humans and the model often miss different things. That is why both checks matter.";
+    }
+    return "Look at the emails the AI got right and notice which details gave them away.";
+}
+
+function showRound(data) {
+    revealed = true;
+    gameBox.querySelectorAll(".guess-btn").forEach((button) => {
+        button.disabled = true;
+    });
+
+    data.results.forEach((result) => {
+        const card = gameBox.querySelector('[data-id="' + result.id + '"]');
+        if (card) showReveal(card, result);
+    });
+
+    document.getElementById("you-score").textContent = data.player_score + " / " + data.total;
+    document.getElementById("ai-score").textContent = data.ai_score + " / " + data.total;
+    document.getElementById("verdict").textContent = verdictTitle(data);
+    document.getElementById("verdict-text").textContent = verdictText(data);
+
+    scoreCard.style.display = "block";
+    updateCheckButton();
+    scoreCard.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+checkButton.addEventListener("click", async () => {
+    clearError();
+    checkButton.disabled = true;
+    checkButton.textContent = "Checking...";
+
+    try {
+        const response = await fetch("/api/beat-ai/reveal", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ guesses: guesses }),
+        });
+        if (response.status === 401) {
+            window.location.href = "/login";
+            return;
+        }
+        const data = await response.json();
+        if (!response.ok) {
+            showError(data.error || "Something went wrong.");
+            updateCheckButton();
+            return;
+        }
+        showRound(data);
+    } catch (error) {
+        showError("Could not reach the server. Is app.py still running?");
+        updateCheckButton();
+    }
+});
+
+async function loadGame() {
+    clearError();
+    revealed = false;
+    guesses = {};
+    emails = [];
+    gameBox.textContent = "";
+    scoreCard.style.display = "none";
+
+    try {
+        const response = await fetch("/api/beat-ai/start");
+        if (response.status === 401) {
+            window.location.href = "/login";
+            return;
+        }
+        const data = await response.json();
+        emails = data.emails;
+        emails.forEach((email, index) => {
+            gameBox.appendChild(buildCard(email, index + 1));
+        });
+        updateCheckButton();
+    } catch (error) {
+        showError("Could not load the game. Is app.py still running?");
+    }
+}
+
+againButton.addEventListener("click", loadGame);
+loadGame();
+</script>
+{% endblock %}

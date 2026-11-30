@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Register{% endblock %}
+
+{% block content %}
+<div class="card auth-card">
+    <h2 class="page-title">Create your account</h2>
+    <p class="page-subtitle">Your scan history will be private to your account.</p>
+
+    <div id="message" class="message"></div>
+
+    <form id="register-form">
+        <div class="form-group">
+            <label for="username">Username (at least 3 characters)</label>
+            <input type="text" id="username" name="username" required>
+        </div>
+        <div class="form-group">
+            <label for="password">Password (at least 8 characters)</label>
+            <input type="password" id="password" name="password" required>
+        </div>
+        <div class="form-group">
+            <label for="confirm">Confirm password</label>
+            <input type="password" id="confirm" name="confirm" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Create Account</button>
+    </form>
+
+    <p style="margin-top: 20px; color: var(--muted); text-align: center;">
+        Already have an account? <a href="{{ url_for('login') }}">Log in</a>
+    </p>
+</div>
+<script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}AI Insights{% endblock %}
+
+{% block content %}
+<style>
+    .word-row {
+        margin-bottom: 14px;
+    }
+    .word-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+    }
+    .word-name {
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 1rem;
+    }
+    .word-value {
+        color: var(--muted);
+        font-size: 0.9rem;
+    }
+    .word-track {
+        height: 10px;
+        margin-top: 6px;
+    }
+    .intro-note {
+        color: var(--muted);
+        margin-top: 8px;
+    }
+</style>
+
+<h2 class="page-title">What the AI learned</h2>
+<p class="page-subtitle">After training, the model gave every word a weight. Each email's score is built from the words it contains.</p>
+
+<div id="message" class="message"></div>
+
+<div class="feature-grid">
+    <div class="card">
+        <h3 style="color: #fca5a5;">Pushes toward phishing</h3>
+        <p class="intro-note">Longer bars mean a stronger push toward phishing.</p>
+        <div id="phishing-list" style="margin-top: 18px;"></div>
+    </div>
+    <div class="card">
+        <h3 style="color: #86efac;">Pushes toward safe</h3>
+        <p class="intro-note">Longer bars mean a stronger push toward safe.</p>
+        <div id="safe-list" style="margin-top: 18px;"></div>
+    </div>
+</div>
+
+<div class="card" style="margin-top: 24px;">
+    <h4>How to read this</h4>
+    <p class="intro-note">
+        A single word never decides the result. The model adds up the weights of all the words in an email,
+        then converts the total into a percentage. You may see <strong>url</strong> or <strong>emailaddress</strong>
+        in the lists. These are placeholders our cleaning step puts where links and email addresses were,
+        so the model learned that links are a useful clue.
+    </p>
+</div>
+
+<script>
+const messageBox = document.getElementById("message");
+
+function makeWordRow(item, color) {
+    const row = document.createElement("div");
+    row.className = "word-row";
+
+    const top = document.createElement("div");
+    top.className = "word-top";
+
+    const name = document.createElement("span");
+    name.className = "word-name";
+    name.textContent = item.word;
+
+    const value = document.createElement("span");
+    value.className = "word-value";
+    value.textContent = "strength " + item.weight.toFixed(2);
+
+    top.appendChild(name);
+    top.appendChild(value);
+
+    const track = document.createElement("div");
+    track.className = "progress-track word-track";
+
+    const fill = document.createElement("div");
+    fill.className = "progress-fill";
+    fill.style.background = color;
+
+    track.appendChild(fill);
+    row.appendChild(top);
+    row.appendChild(track);
+
+    // Animate the bar from empty to its full length
+    setTimeout(() => { fill.style.width = item.percent + "%"; }, 50);
+    return row;
+}
+
+function fillList(listId, items, color) {
+    const list = document.getElementById(listId);
+    if (items.length === 0) {
+        const empty = document.createElement("p");
+        empty.textContent = "No words found.";
+        empty.style.color = "var(--muted)";
+        list.appendChild(empty);
+        return;
+    }
+    items.forEach((item) => list.appendChild(makeWordRow(item, color)));
+}
+
+async function loadInsights() {
+    try {
+        const response = await fetch("/api/insights");
+        if (response.status === 401) {
+            window.location.href = "/login";
+            return;
+        }
+        const data = await response.json();
+        fillList("phishing-list", data.phishing_words, "#ef4444");
+        fillList("safe-list", data.safe_words, "#22c55e");
+    } catch (error) {
+        messageBox.textContent = "Could not load the model insights. Is app.py still running?";
+        messageBox.className = "message error";
+    }
+}
+
+loadInsights();
+</script>
+{% endblock %}

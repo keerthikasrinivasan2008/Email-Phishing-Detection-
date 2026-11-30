@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}PhishGuard{% endblock %} | Email Phishing Detector</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="{{ url_for('home') }}" class="brand">PhishGuard</a>
+        <div class="nav-links">
+            <a href="{{ url_for('home') }}">Home</a>
+            {% if session.get('user_id') %}
+                <a href="{{ url_for('scanner') }}">Scanner</a>
+                <a href="{{ url_for('dashboard_page') }}">Dashboard</a>
+                <a href="{{ url_for('history_page') }}">History</a>
+                <a href="{{ url_for('insights_page') }}">AI Insights</a>
+                <a href="{{ url_for('beat_ai_page') }}">Beat the AI</a>
+                <span>Hi, {{ session.get('username') }}</span>
+                <a href="#" id="logout-link">Log Out</a>
+            {% else %}
+                <a href="{{ url_for('login') }}">Log In</a>
+                <a href="{{ url_for('register') }}">Register</a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+
+        {% if not session.get('user_id') and request.endpoint == 'home' %}
+            {% include "challenge.html" %}
+        {% endif %}
+    </main>
+
+    <footer class="footer">
+        Predictions are estimates from a machine learning model, not guaranteed proof of phishing.
+        Never click links or open attachments from emails you don't trust.
+    </footer>
+
+    <script>
+        const logoutLink = document.getElementById("logout-link");
+        if (logoutLink) {
+            logoutLink.addEventListener("click", async (event) => {
+                event.preventDefault();
+                await fetch("/logout", { method: "POST" });
+                window.location.href = "/";
+            });
+        }
+    </script>
+    <script src="{{ url_for('static', filename='js/share_card.js') }}"></script>
+</body>
+</html>

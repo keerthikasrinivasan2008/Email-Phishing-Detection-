@@ -1,0 +1,433 @@
+<style>
+    .challenge {
+        margin: 60px 0 40px;
+    }
+    .challenge-head {
+        text-align: center;
+        margin-bottom: 28px;
+    }
+    .challenge-lead {
+        color: var(--muted);
+        max-width: 640px;
+        margin: 0 auto;
+    }
+    #challenge-emails {
+        max-width: 720px;
+        margin: 0 auto;
+    }
+    .mail {
+        background: #f8fafc;
+        color: #1e293b;
+        border-radius: 14px;
+        padding: 24px;
+        margin-bottom: 22px;
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.3);
+        font-family: "Segoe UI", Arial, sans-serif;
+        line-height: 1.7;
+    }
+    .mail-label {
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: #64748b;
+        margin-bottom: 10px;
+    }
+    .mail-line {
+        margin-bottom: 10px;
+        word-break: break-word;
+    }
+    .target {
+        border-radius: 5px;
+        padding: 1px 3px;
+        cursor: pointer;
+        transition: background 0.15s;
+    }
+    .target:not(.locked):hover {
+        background: #dbeafe;
+    }
+    .target.locked {
+        cursor: default;
+    }
+    .target.selected {
+        background: #fde68a;
+    }
+    .target.hit {
+        background: #86efac;
+    }
+    .target.missed {
+        outline: 2px dashed #f59e0b;
+        outline-offset: 2px;
+    }
+    .target.wrong {
+        background: #fecaca;
+        text-decoration: line-through;
+    }
+    .reasons {
+        list-style: none;
+        margin-top: 18px;
+        padding-top: 14px;
+        border-top: 1px solid #e2e8f0;
+    }
+    .reasons li {
+        padding: 9px 12px;
+        border-radius: 8px;
+        margin-bottom: 8px;
+        font-size: 0.92rem;
+        line-height: 1.5;
+    }
+    .reason-hit { background: #dcfce7; color: #166534; }
+    .reason-missed { background: #fef3c7; color: #92400e; }
+    .reason-wrong { background: #fee2e2; color: #991b1b; }
+    .challenge-controls {
+        display: flex;
+        justify-content: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-top: 8px;
+    }
+    .challenge-summary {
+        text-align: center;
+        margin: 30px auto 0;
+        max-width: 720px;
+        padding: 30px;
+        border-radius: 18px;
+        background: linear-gradient(120deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.25));
+        border: 1px solid rgba(139, 92, 246, 0.35);
+    }
+    .challenge-summary h3 {
+        font-size: 1.6rem;
+        margin-bottom: 10px;
+    }
+    .challenge-summary p {
+        color: var(--muted);
+        margin-bottom: 22px;
+    }
+    @media (max-width: 600px) {
+        .mail { padding: 16px; }
+    }
+</style>
+
+<section class="challenge" id="challenge">
+    <div class="challenge-head">
+        <span class="landing-eyebrow">Interactive challenge</span>
+        <h2 class="section-title">Spot the phishing</h2>
+        <p class="challenge-lead">Tap every word, link, or detail you think is a red flag. When you're ready, check your answers.</p>
+    </div>
+
+    <div id="challenge-emails"></div>
+
+    <div class="challenge-controls">
+        <button id="check-btn" class="btn btn-primary btn-large">Check my answers</button>
+        <button id="again-btn" class="btn btn-outline btn-large" style="display: none;">Try again</button>
+    </div>
+
+    <div id="challenge-summary" class="challenge-summary" style="display: none;">
+        <h3 id="summary-title"></h3>
+        <p id="summary-text"></p>
+        <div class="cta-row" style="justify-content: center;">
+            <button id="share-btn" class="btn btn-primary">Download my score card</button>
+            <a href="{{ url_for('register') }}" class="btn btn-outline">Try the real scanner</a>
+        </div>
+    </div>
+</section>
+
+<script>
+const EMAILS = [
+    {
+        label: "EMAIL 1 OF 3",
+        lines: [
+            [
+                { t: "From: " },
+                { t: "Riverbank Support <support@riverbank-secure-check.net>", f: true,
+                  w: "The sender uses a look-alike domain. 'secure-check' is added to seem official." }
+            ],
+            [
+                { t: "Subject: " },
+                { t: "Action required: your account is locked", f: true,
+                  w: "Words like 'locked' and 'action required' create panic, so people act before thinking." }
+            ],
+            [
+                { t: "Dear customer,", f: true,
+                  w: "A generic greeting suggests the sender does not know your name." },
+                { t: " " },
+                { t: "Thank you for banking with us.", f: false,
+                  w: "Polite, ordinary wording. On its own, it is not a warning sign." }
+            ],
+            [
+                { t: "Your account will be suspended within 24 hours unless you act now. ", f: true,
+                  w: "Tight deadlines and threats of suspension push people to skip checking." },
+                { t: "Please confirm your password and card number", f: true,
+                  w: "Real banks never ask for your password or full card number by email." },
+                { t: " at the link below." }
+            ],
+            [
+                { t: "http://riverbank-login-verify.com/secure", f: true,
+                  w: "A plain http link to a look-alike domain full of login-style words." }
+            ]
+        ]
+    },
+    {
+        label: "EMAIL 2 OF 3",
+        lines: [
+            [
+                { t: "From: " },
+                { t: "Priya Shah <priya.shah@northwindlabs.com>", f: false,
+                  w: "A normal name and a real company domain, the kind colleagues use every day." }
+            ],
+            [
+                { t: "Subject: " },
+                { t: "Notes from Tuesday's project review", f: false,
+                  w: "A specific subject that matches normal work email." }
+            ],
+            [
+                { t: "Hi team, " },
+                { t: "the meeting notes are attached as a PDF.", f: false,
+                  w: "Attachments are normal at work. The danger is an unexpected file from someone you don't know." }
+            ],
+            [
+                { t: "Let me know if you have any questions. Thanks, Priya." }
+            ]
+        ]
+    },
+    {
+        label: "EMAIL 3 OF 3",
+        lines: [
+            [
+                { t: "From: " },
+                { t: "IT Helpdesk <helpdesk@company-mail-support.co>", f: true,
+                  w: "Your IT team would send from your company's own domain, not an outside address like this." }
+            ],
+            [
+                { t: "Subject: " },
+                { t: "Password expires today, reset now", f: true,
+                  w: "A same-day deadline is a classic way to rush people into a mistake." }
+            ],
+            [
+                { t: "Hello " },
+                { t: "dear staff", f: true,
+                  w: "Generic greetings are a warning sign. Internal IT usually uses your name." },
+                { t: ", your password expires at midnight." }
+            ],
+            [
+                { t: "Click here and enter your current password", f: true,
+                  w: "Asking for your current password through a link is how accounts get stolen." },
+                { t: " to keep your access." }
+            ],
+            [
+                { t: "Your IT team", f: false,
+                  w: "A normal sign-off. Not a warning sign on its own." }
+            ]
+        ]
+    }
+];
+
+let revealed = false;
+const selected = new Set();
+
+function allTargets() {
+    const list = [];
+    EMAILS.forEach((email, e) => {
+        email.lines.forEach((line, l) => {
+            line.forEach((seg, s) => {
+                if (seg.w) {
+                    list.push({ id: e + "-" + l + "-" + s, email: e, seg: seg });
+                }
+            });
+        });
+    });
+    return list;
+}
+
+function score() {
+    let found = 0;
+    let falseAlarms = 0;
+    let totalRed = 0;
+    allTargets().forEach((t) => {
+        if (t.seg.f) totalRed++;
+        if (selected.has(t.id)) {
+            if (t.seg.f) found++;
+            else falseAlarms++;
+        }
+    });
+    return { found: found, falseAlarms: falseAlarms, totalRed: totalRed };
+}
+
+function toggle(id) {
+    if (revealed) return;
+    if (selected.has(id)) {
+        selected.delete(id);
+    } else {
+        selected.add(id);
+    }
+    render();
+}
+
+function buildReasons(emailIndex) {
+    const list = document.createElement("ul");
+    list.className = "reasons";
+
+    allTargets()
+        .filter((t) => t.email === emailIndex)
+        .forEach((t) => {
+            const isSelected = selected.has(t.id);
+            if (!t.seg.f && !isSelected) return;
+
+            const item = document.createElement("li");
+            if (t.seg.f && isSelected) {
+                item.className = "reason-hit";
+                item.textContent = "Caught: " + t.seg.w;
+            } else if (t.seg.f) {
+                item.className = "reason-missed";
+                item.textContent = "Missed: " + t.seg.w;
+            } else {
+                item.className = "reason-wrong";
+                item.textContent = "Not a red flag: " + t.seg.w;
+            }
+            list.appendChild(item);
+        });
+
+    if (list.children.length === 0) {
+        const item = document.createElement("li");
+        item.className = "reason-hit";
+        item.textContent = "No red flags in this email. Well done.";
+        list.appendChild(item);
+    }
+    return list;
+}
+
+function render() {
+    const root = document.getElementById("challenge-emails");
+    root.textContent = "";
+
+    EMAILS.forEach((email, e) => {
+        const card = document.createElement("div");
+        card.className = "mail";
+
+        const label = document.createElement("div");
+        label.className = "mail-label";
+        label.textContent = email.label;
+        card.appendChild(label);
+
+        email.lines.forEach((line, l) => {
+            const row = document.createElement("p");
+            row.className = "mail-line";
+
+            line.forEach((seg, s) => {
+                const span = document.createElement("span");
+                span.textContent = seg.t;
+
+                if (seg.w) {
+                    const id = e + "-" + l + "-" + s;
+                    const isSelected = selected.has(id);
+                    let cls = "target";
+                    if (revealed) cls += " locked";
+                    if (isSelected) cls += " selected";
+                    if (revealed && seg.f && isSelected) cls += " hit";
+                    if (revealed && seg.f && !isSelected) cls += " missed";
+                    if (revealed && !seg.f && isSelected) cls += " wrong";
+                    span.className = cls;
+
+                    if (!revealed) {
+                        span.addEventListener("click", () => toggle(id));
+                    }
+                }
+                row.appendChild(span);
+            });
+            card.appendChild(row);
+        });
+
+        if (revealed) {
+            card.appendChild(buildReasons(e));
+        }
+        root.appendChild(card);
+    });
+
+    updateControls();
+}
+
+function updateControls() {
+    document.getElementById("check-btn").style.display = revealed ? "none" : "inline-block";
+    document.getElementById("again-btn").style.display = revealed ? "inline-block" : "none";
+    document.getElementById("challenge-summary").style.display = revealed ? "block" : "none";
+
+    if (!revealed) return;
+
+    const s = score();
+    const perfect = s.found === s.totalRed && s.falseAlarms === 0;
+    let title = "Good start";
+    if (perfect) {
+        title = "Perfect score";
+    } else if (s.found >= s.totalRed * 0.7) {
+        title = "Sharp eye";
+    }
+
+    const flags = s.totalRed === 1 ? "red flag" : "red flags";
+    const alarms = s.falseAlarms === 1 ? "false alarm" : "false alarms";
+    document.getElementById("summary-title").textContent = title;
+    document.getElementById("summary-text").textContent =
+        "You spotted " + s.found + " of " + s.totalRed + " " + flags +
+        ", with " + s.falseAlarms + " " + alarms + ". " +
+        "Phishing works because it looks normal. Now you know what to look for.";
+}
+
+function shareScore() {
+    const s = score();
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = 1080;
+    const ctx = canvas.getContext("2d");
+
+    const background = ctx.createLinearGradient(0, 0, 1080, 1080);
+    background.addColorStop(0, "#0b1020");
+    background.addColorStop(0.6, "#1a1f4d");
+    background.addColorStop(1, "#3b1f6b");
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, 1080, 1080);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#94a3c4";
+    ctx.font = "bold 36px Arial";
+    ctx.fillText("PHISHGUARD SPOT-THE-PHISHING CHALLENGE", 540, 150);
+
+    ctx.fillStyle = "#e6ecff";
+    ctx.font = "bold 180px Arial";
+    ctx.fillText(s.found + " / " + s.totalRed, 540, 500);
+
+    ctx.fillStyle = "#c4b5fd";
+    ctx.font = "56px Arial";
+    ctx.fillText("red flags spotted", 540, 590);
+
+    ctx.fillStyle = "#94a3c4";
+    ctx.font = "44px Arial";
+    ctx.fillText(s.falseAlarms + " false alarm" + (s.falseAlarms === 1 ? "" : "s"), 540, 680);
+
+    ctx.fillStyle = "#e6ecff";
+    ctx.font = "bold 58px Arial";
+    ctx.fillText("Can you beat my score?", 540, 880);
+
+    ctx.fillStyle = "#60a5fa";
+    ctx.font = "44px Arial";
+    ctx.fillText("Try it at PhishGuard", 540, 960);
+
+    const link = document.createElement("a");
+    link.download = "phishguard-challenge-score.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+}
+
+document.getElementById("check-btn").addEventListener("click", () => {
+    revealed = true;
+    render();
+    document.getElementById("challenge-summary").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+document.getElementById("again-btn").addEventListener("click", () => {
+    revealed = false;
+    selected.clear();
+    render();
+});
+
+document.getElementById("share-btn").addEventListener("click", shareScore);
+
+render();
+</script>
